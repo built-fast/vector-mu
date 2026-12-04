@@ -1,0 +1,141 @@
+{
+  "comment": "wp-admin login token test vectors",
+  "public_keys": [
+    {
+      "kid": "k1",
+      "public_key": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+    }
+  ],
+  "vectors": [
+    {
+      "name": "valid",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": true,
+      "claims": {
+        "kid": "k1",
+        "host": "acme-shop.dev.example.com",
+        "login": "admin",
+        "sub": "01JVTESTGATE0000000000000A",
+        "jti": "01JVTESTVPN00000000000000B",
+        "iat": 1800000000,
+        "exp": 1800000300
+      }
+    },
+    {
+      "name": "valid_at_skew_after_expiry",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000360,
+      "valid": true,
+      "claims": {
+        "kid": "k1",
+        "host": "acme-shop.dev.example.com",
+        "login": "admin",
+        "sub": "01JVTESTGATE0000000000000A",
+        "jti": "01JVTESTVPN00000000000000B",
+        "iat": 1800000000,
+        "exp": 1800000300
+      }
+    },
+    {
+      "name": "expired",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000361,
+      "valid": false
+    },
+    {
+      "name": "not_yet_valid",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1799999939,
+      "valid": false
+    },
+    {
+      "name": "other_host",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "other.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "other_key",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.PVDHWAMYn1sifvHkS72jE2_QVQ7dgjQoRzj8VzWPw6jJobUySYMfs_6QSAqGzcxhXD-gkyHbZBQDnsojWzAhDQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "unknown_kid",
+      "token": "vl1.eyJraWQiOiJrMiIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.XppGnBnaDrIpQrTNGAEzOd9QtHf-JYiFgg2XUALdg-WwMVD5-_FlUfWqFKdpXtOaEZVX8NJjVf0rbXyxKRuEDw",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "dev_gate_prefix",
+      "token": "vg1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "dev_gate_context",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.i-jbe58bqMttfK7lneSK1i85rNxO510Q84r0Ialr2pUx9xoWznuBGJPNLWvXJo3KhFi7ZDXYEbixW2O4RqnvCg",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "unknown_field",
+      "token": "vl1.eyJraW5kIjoidXNlciIsImtpZCI6ImsxIiwiaG9zdCI6ImFjbWUtc2hvcC5kZXYuZXhhbXBsZS5jb20iLCJsb2dpbiI6ImFkbWluIiwic3ViIjoiMDFKVlRFU1RHQVRFMDAwMDAwMDAwMDAwMEEiLCJqdGkiOiIwMUpWVEVTVFZQTjAwMDAwMDAwMDAwMDAwQiIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwfQ.pc6009rDKA45okzjpzVYbHLtUPn6WNPhNyevrL6phBSRapaWB_xuWnqIpW206OyK4z8DjnzVT-MXcFRRa665Cg",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "trailing_data",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0ge30.JQnoKko93WopaIKtA48HFVgpd_dJSoa5hGf-ScDBsfg7s-4oaux3t5vYbUt2pe9Lvv9vDjHSWVbZ0l_7o18vAw",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "too_long_lifetime",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDYwMX0.tew1pqkMs4U6fh9btq1AzvF2aSx-oKYXEH80Q1Dj-e8iS-6PKOv8Pvw9NclO8lC3QkD-BfE1yXmWw7tpxqwkDA",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "uppercase_login",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJBZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.4w9X_NnptMDUrgKm_GIzLxD1T2r9N-Ai_BZLihoHYK6Kti2be6em_AOiqNUFNTDf_H4QLrQ7eMOsA81UAT4iCw",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "tampered_payload",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG0xbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "padded_signature",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0.Dxzx4AwVo-3zFjVpGpZ-lA1VEoCOyc8-0jwwQkq1wMxCGDayZefcbxTm03F7W_-Xc9-Z7zRmHa0o8tzmETU6BQ=",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    },
+    {
+      "name": "two_parts",
+      "token": "vl1.eyJraWQiOiJrMSIsImhvc3QiOiJhY21lLXNob3AuZGV2LmV4YW1wbGUuY29tIiwibG9naW4iOiJhZG1pbiIsInN1YiI6IjAxSlZURVNUR0FURTAwMDAwMDAwMDAwMDBBIiwianRpIjoiMDFKVlRFU1RWUE4wMDAwMDAwMDAwMDAwMEIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMH0",
+      "host": "acme-shop.dev.example.com",
+      "now": 1800000000,
+      "valid": false
+    }
+  ]
+}

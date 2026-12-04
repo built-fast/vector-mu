@@ -222,6 +222,37 @@ and cron on a dev host don't see the FPM pool's environment and resolve to `lamb
 In production neither holds and it does nothing. A filter that runs earlier and
 returns a value is passed through.
 
+## wp-admin login links
+
+On dev hosts, the control panel can give a signed-in user a one-time link to
+wp-admin, so nobody needs the admin password. The link passes the site's dev gate
+and lands on `/wp-login.php?action=vector_login&t=<token>`. The `WordPressLogin`
+module answers that action on `login_init` (other actions are left to WordPress):
+
+- The token is `vl1.<base64url(payload)>.<base64url(signature)>`, an Ed25519
+  signature by one of the gate's keys over `"vector-wp-login-token-v1\0" || payload`.
+  The payload is strict JSON with exactly `kid`, `host`, `login`, `sub`, `jti`,
+  `iat`, and `exp`; it lives at most 10 minutes, with 60 seconds of clock skew. The
+  prefix and signing context differ from the gate's `vg1` tokens, so a gate session
+  or share link token never logs anyone in.
+- The keys come from `/etc/vector/gate/keys.json`, which the host writes root-owned
+  and world-readable (the keys are public): `{"version": 1, "keys": [{"kid": …,
+  "public_key": <32 bytes, standard base64>}]}`. A missing, non-root, oversized, or
+  malformed file logs no one in.
+- The request must be a GET (a HEAD from a link preview doesn't use the link up) to
+  the site's own hostname, `VECTOR_SITE_HOSTNAME` from the PHP-FPM pool, and the
+  token's `host` must match it.
+- The token's `login` must be an administrator (or a super admin on multisite).
+- The token's `jti` is recorded in the options table as
+  `vector_login_used_<jti>` with an atomic `INSERT IGNORE`, so a link logs in once
+  even when two requests race. Records more than two minutes past their expiry are
+  pruned on each login.
+- It then logs the user in (`wp_set_auth_cookie`, `wp_login`) and redirects to
+  wp-admin, with `no-cache` headers and `Referrer-Policy: no-referrer`.
+
+Every refusal is the same 403 page. The reason goes to the PHP error log, never the
+token. The module is on only in the `dev` runtime; in production it does nothing.
+
 ## Release artifact
 
 Each release `vX.Y.Z` on GitHub has two assets:

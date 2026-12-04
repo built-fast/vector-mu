@@ -10,11 +10,12 @@ use VectorMU\Modules\DevMailCapture;
 use VectorMU\Modules\LoopbackHeader;
 use VectorMU\Modules\PreviewGate;
 use VectorMU\Modules\VendorPlugins;
+use VectorMU\Modules\WordPressLogin;
 use VectorMU\Modules\YmirConflictGuard;
 
 final class Plugin {
 
-	public const VERSION = '0.7.0';
+	public const VERSION = '0.8.0';
 
 	private static bool $booted = false;
 
@@ -30,6 +31,7 @@ final class Plugin {
 		VendorPlugins::class,
 		LoopbackHeader::class,
 		DevMailCapture::class,
+		WordPressLogin::class,
 	];
 
 	public static function boot(): void {
