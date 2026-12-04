@@ -23,6 +23,10 @@ it( 'has the shared limits', function (): void {
 		->and( PublicPath::MAX_PATH_LENGTH )->toBe( publicPathVectors()['max_path_len'] );
 } );
 
+it( 'refuses the shared routing keys', function (): void {
+	expect( PublicPath::ROUTING_KEYS )->toBe( publicPathVectors()['routing_keys'] );
+} );
+
 it( 'accepts and refuses the vectors\' entries', function (): void {
 	foreach ( publicPathVectors()['entries'] as $entry ) {
 		expect( PublicPath::valid( $entry['path'] ) )->toBe( $entry['valid'], $entry['path'] );

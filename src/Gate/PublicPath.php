@@ -16,7 +16,8 @@ namespace VectorMU\Gate;
  * paths are refused. A request compares its raw path, before any `?`, byte
  * for byte; one with `%`, `\`, `//`, a dot segment, or a byte outside
  * printable ASCII never matches, since the server could serve a different
- * path from the one compared.
+ * path from the one compared. Nor does one whose query has a key in
+ * ROUTING_KEYS, as PHP reads the key, or a key that doesn't decode.
  *
  * Tested against the fixed vectors in
  * tests/fixtures/public-path-vectors.json, which the dev gate shares.
@@ -30,6 +31,72 @@ final class PublicPath {
 	private const PREFIX_SUFFIX = '/*';
 
 	private const RESERVED = [ '/__vector', '/__vector_gate_check' ];
+
+	/**
+	 * The query keys WordPress core routes on: its public query vars, plus
+	 * rest_route, the sitemap's, and post_format, which core registers at
+	 * runtime. A request whose query has one never matches, since WordPress
+	 * would serve what the key names rather than the public path.
+	 * PublicPathGuard also refuses a plugin's own query vars, and keys in a
+	 * POST body.
+	 */
+	public const ROUTING_KEYS = [
+		'attachment',
+		'attachment_id',
+		'author',
+		'author_name',
+		'calendar',
+		'cat',
+		'category_name',
+		'cpage',
+		'customize_autosaved',
+		'customize_changeset_uuid',
+		'customize_messenger_channel',
+		'customize_theme',
+		'day',
+		'embed',
+		'error',
+		'exact',
+		'favicon',
+		'feed',
+		'hour',
+		'm',
+		'minute',
+		'monthnum',
+		'more',
+		'name',
+		'order',
+		'orderby',
+		'p',
+		'page',
+		'page_id',
+		'paged',
+		'pagename',
+		'pb',
+		'post_format',
+		'post_type',
+		'posts',
+		'preview',
+		'rest_route',
+		'robots',
+		's',
+		'search',
+		'second',
+		'sentence',
+		'sitemap',
+		'sitemap-stylesheet',
+		'sitemap-subtype',
+		'subpost',
+		'subpost_id',
+		'tag',
+		'taxonomy',
+		'tb',
+		'term',
+		'w',
+		'withcomments',
+		'withoutcomments',
+		'year',
+	];
 
 	/**
 	 * @param array<string, true> $exact    Exact entries.
@@ -135,11 +202,13 @@ final class PublicPath {
 			return false;
 		}
 
-		$path = explode( '?', $requestUri, 2 )[0];
+		$parts = explode( '?', $requestUri, 2 );
 
-		if ( ! self::requestPathOk( $path ) ) {
+		if ( ! self::requestPathOk( $parts[0] ) || self::routesElsewhere( $parts[1] ?? '' ) ) {
 			return false;
 		}
+
+		$path = $parts[0];
 
 		if ( isset( $this->exact[ $path ] ) ) {
 			return true;
@@ -208,5 +277,51 @@ final class PublicPath {
 		}
 
 		return self::clean( $path );
+	}
+
+	/**
+	 * Whether a raw query has a key WordPress routes on, or one this can't
+	 * name. Keys are read as PHP reads them, failing closed where that's
+	 * unclear: pairs split on `&` (and `;`), the key before `=`, URL-decoded,
+	 * leading spaces dropped, ` ` and `.` read as `_`, and an array key both
+	 * up to its `[` and with that `[` read as `_`, ignoring ASCII case.
+	 */
+	private static function routesElsewhere( string $query ): bool {
+		$pairs = preg_split( '/[&;]/', $query );
+
+		foreach ( false === $pairs ? [ $query ] : $pairs as $pair ) {
+			if ( '' === $pair ) {
+				continue;
+			}
+
+			$raw = explode( '=', $pair, 2 )[0];
+
+			if ( 1 === preg_match( '/%(?![0-9A-Fa-f]{2})/', $raw ) ) {
+				return true;
+			}
+
+			$key = urldecode( $raw );
+
+			if ( str_contains( $key, "\0" ) ) {
+				return true;
+			}
+
+			$key   = strtr( strtolower( ltrim( $key, ' ' ) ), ' .', '__' );
+			$names = [ $key ];
+			$open  = strpos( $key, '[' );
+
+			if ( false !== $open ) {
+				$names[] = substr( $key, 0, $open );
+				$names[] = substr_replace( $key, '_', $open, 1 );
+			}
+
+			foreach ( $names as $name ) {
+				if ( in_array( $name, self::ROUTING_KEYS, true ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 }

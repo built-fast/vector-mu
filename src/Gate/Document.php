@@ -122,14 +122,6 @@ final class Document {
 	}
 
 	/**
-	 * Whether a request for $requestUri (REQUEST_URI) is open to anyone on
-	 * the preview hostname, with no cookie.
-	 */
-	public function isPublic( string $requestUri ): bool {
-		return $this->open || $this->publicPaths->matches( $requestUri );
-	}
-
-	/**
 	 * Whether a session or claims of $kind for $sub is a revoked share link.
 	 */
 	public function isRevoked( string $kind, string $sub ): bool {

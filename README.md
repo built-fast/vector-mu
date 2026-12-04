@@ -151,8 +151,14 @@ It's on only in the `lambda` runtime, as vector-mu's first module.
   `/*`, such as `/hooks/*`, which matches `/hooks` and everything under `/hooks/`.
   The request's path (before any `?`) is compared byte for byte, case-sensitively; a
   path with `%`, `\`, `//`, a `.` or `..` segment, or a byte outside printable ASCII
-  never matches, so it stays private. Public access applies only on
-  `VECTOR_PREVIEW_HOST`: other gated hosts stay private and never fetch.
+  never matches, so it stays private. Nor does a request whose query has a key
+  WordPress core routes on (`rest_route`, `p`, `page_id`, `feed`, and the rest of
+  its public query vars), however it's encoded, since WordPress would serve what the
+  key names instead. A valid cookie is checked before the paths. Public access
+  applies only on `VECTOR_PREVIEW_HOST`: other gated hosts stay private and never
+  fetch.
+- A request only a public path let in is marked for the
+  [public path guard](#public-path-guard).
 - Exempt, on every gated host: `GET`/`HEAD /__vector/build`, anything that isn't an HTTP request (Ymir's
   console and cron run PHP's CLI), and a request whose `X-Vector-Loopback` equals
   `VECTOR_LOOPBACK_SECRET` (compared in constant time).
@@ -193,6 +199,20 @@ Tokens, cookies, and secrets are never logged. The token and cookie code is test
 against fixed test vectors
 (`tests/fixtures/gate-vectors.json`), and public path matching against
 `tests/fixtures/public-path-vectors.json`.
+
+## Public path guard
+
+WordPress routes on query vars from the query string and from a POST body, so a
+public path alone would let `rest_route=/wp/v2/pages` in a form body read the rest
+of a private site. When a request got past the access gate only by a public path,
+the gate sets `$_SERVER['VECTOR_GATE_PUBLIC']` to `path`: on a dev host nginx passes
+the dev gate's verdict, and on Lambda the preview gate sets it (and clears it for
+any other request). The `PublicPathGuard` module, in every runtime, then hooks
+`parse_request` before anything else, the REST API included, and answers `403`
+(`Cache-Control: private, no-store`) if any of WordPress's public query vars, a
+plugin's own included, is a key of `$_GET` or `$_POST`. Requests a cookie, a public
+site, or the loopback secret let in aren't checked. Code that routes on its own
+parameters before WordPress parses the request isn't covered.
 
 ## Loopback header
 

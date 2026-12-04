@@ -6,6 +6,7 @@ use VectorMU\Gate\CurlDocumentFetcher;
 use VectorMU\Gate\DocumentStore;
 use VectorMU\Gate\GateException;
 use VectorMU\Modules\PreviewGate;
+use VectorMU\Modules\PublicPathGuard;
 use VectorMU\Runtime;
 use VectorMU\Tests\Support\GateVectors;
 use VectorMU\Tests\Support\FakeFetcher;
@@ -113,6 +114,16 @@ function expectPrivate( array $result, string $link = PREVIEW_SITE_LINK ): void 
  */
 function expectAllowed( array $result ): void {
 	expect( $result )->toBe( [ 'gated' => true, 'response' => null ] );
+}
+
+/**
+ * Expects WordPress to serve the request on the preview hostname because
+ * its path alone is public, marked for PublicPathGuard.
+ *
+ * @param array{gated: bool, response: mixed} $result
+ */
+function expectPublicPath( array $result ): void {
+	expect( $result )->toBe( [ 'gated' => true, 'response' => null, 'public_path' => true ] );
 }
 
 // --- Sign-in ------------------------------------------------------------------
@@ -268,9 +279,10 @@ it( 'refuses a request with no cookie when the document opens nothing', function
 it( 'lets a request under a public path through with no cookie', function ( string $method, string $uri ): void {
 	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public_paths' => [ '/hooks/*', '/stripe/webhook' ] ] ) );
 
-	expectAllowed( ( $this->request )( $uri, [ 'REQUEST_METHOD' => $method ] ) );
+	expectPublicPath( ( $this->request )( $uri, [ 'REQUEST_METHOD' => $method ] ) );
 } )->with( [
 	[ 'GET', '/hooks' ],
+	[ 'GET', '/hooks/cb?code=abc&state=xyz' ],
 	[ 'GET', '/hooks/stripe?x=1' ],
 	[ 'POST', '/hooks/stripe/deep' ],
 	[ 'POST', '/stripe/webhook' ],
@@ -292,6 +304,12 @@ it( 'keeps every other path private with public paths', function ( string $uri )
 	'/hooks\\stripe',
 	'/?/hooks/x',
 	'/__vector/check',
+	'/hooks/x?rest_route=/wp/v2/pages',
+	'/hooks/x?a=1&p=5',
+	'/hooks/x?%72est_route=/',
+	'/hooks/x?rest.route=/',
+	'/hooks/x?rest_route[]=/',
+	'/hooks/x?%zz=1',
 ] );
 
 it( 'lets every request through with no cookie on a public preview', function ( string $uri ): void {
@@ -307,10 +325,58 @@ it( 'still serves the private page and signs in at its own paths on a public pre
 	expect( ( $this->signIn )( GateVectors::token( 'user' )['token'] )['response']['status'] )->toBe( 303 );
 } );
 
-it( 'still admits a cookie on paths that aren\'t public', function (): void {
+it( 'still admits a cookie on paths that aren\'t public, and checks it before the paths', function (): void {
 	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public_paths' => [ '/hooks/*' ] ] ) );
 
 	expectAllowed( ( $this->withCookie )( 'user_epoch7', '/wp-admin/' ) );
+	expectAllowed( ( $this->withCookie )( 'user_epoch7', '/hooks/x' ) );
+	expectAllowed( ( $this->withCookie )( 'user_epoch7', '/hooks/x?rest_route=/' ) );
+	expectPublicPath( ( $this->withCookie )( 'share_revoked_epoch7', '/hooks/x' ) );
+} );
+
+it( 'doesn\'t mark a request on a public preview, even under a public path', function (): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public' => true, 'public_paths' => [ '/hooks/*' ] ] ) );
+
+	expectAllowed( ( $this->request )( '/hooks/x' ) );
+} );
+
+it( 'marks only a request a public path alone let in, from register()', function (): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public_paths' => [ '/hooks/*' ] ] ) );
+	$server        = $_SERVER;
+	$gate          = fn (): PreviewGate => new PreviewGate(
+		Runtime::LAMBDA,
+		fn ( string $name ): string|false => $this->env[ $name ] ?? false,
+		fn (): int => $this->now,
+		$this->fetcher,
+		$this->dir,
+		function ( string $line ): void {
+			$this->logs[] = $line;
+		},
+		function (): void {
+		},
+		function (): void {
+		},
+		'fpm-fcgi'
+	);
+
+	try {
+		$_SERVER = [ 'REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/hooks/x', 'HTTP_HOST' => $this->host ];
+		$gate()->register();
+		expect( $_SERVER[ PublicPathGuard::SERVER_KEY ] ?? null )->toBe( 'path' );
+
+		// One a cookie lets in, or that a client marks itself, is unmarked.
+		$_SERVER = [
+			'REQUEST_METHOD'               => 'POST',
+			'REQUEST_URI'                  => '/hooks/x',
+			'HTTP_HOST'                    => $this->host,
+			'HTTP_COOKIE'                  => '__Host-vector_gate=' . GateVectors::cookie( 'user_epoch7' )['value'],
+			PublicPathGuard::SERVER_KEY    => 'path',
+		];
+		$gate()->register();
+		expect( $_SERVER )->not->toHaveKey( PublicPathGuard::SERVER_KEY );
+	} finally {
+		$_SERVER = $server;
+	}
 } );
 
 it( 'opens only the preview hostname, never another gated host, and fetches nothing there', function ( string $uri ): void {
@@ -325,6 +391,12 @@ it( 'closes a public path once a refetched document drops it', function (): void
 
 	expectAllowed( ( $this->request )( '/' ) );
 	expectAllowed( ( $this->request )( '/hooks/x' ) );
+
+	$this->fetcher->answer = FakeFetcher::answer( GateVectors::document( [ 'public_paths' => [ '/hooks/*' ] ] ) );
+	$this->now            += 61;
+
+	expectPrivate( ( $this->request )( '/' ) );
+	expectPublicPath( ( $this->request )( '/hooks/x' ) );
 
 	$this->fetcher->answer = FakeFetcher::answer( GateVectors::document( [ 'public_paths' => [] ] ) );
 	$this->now            += 61;

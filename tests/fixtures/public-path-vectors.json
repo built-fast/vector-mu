@@ -2,6 +2,63 @@
   "comment": "public path test vectors",
   "max_paths": 20,
   "max_path_len": 200,
+  "routing_keys": [
+    "attachment",
+    "attachment_id",
+    "author",
+    "author_name",
+    "calendar",
+    "cat",
+    "category_name",
+    "cpage",
+    "customize_autosaved",
+    "customize_changeset_uuid",
+    "customize_messenger_channel",
+    "customize_theme",
+    "day",
+    "embed",
+    "error",
+    "exact",
+    "favicon",
+    "feed",
+    "hour",
+    "m",
+    "minute",
+    "monthnum",
+    "more",
+    "name",
+    "order",
+    "orderby",
+    "p",
+    "page",
+    "page_id",
+    "paged",
+    "pagename",
+    "pb",
+    "post_format",
+    "post_type",
+    "posts",
+    "preview",
+    "rest_route",
+    "robots",
+    "s",
+    "search",
+    "second",
+    "sentence",
+    "sitemap",
+    "sitemap-stylesheet",
+    "sitemap-subtype",
+    "subpost",
+    "subpost_id",
+    "tag",
+    "taxonomy",
+    "tb",
+    "term",
+    "w",
+    "withcomments",
+    "withoutcomments",
+    "year"
+  ],
   "entries": [
     {
       "path": "/stripe/webhook",
@@ -191,6 +248,66 @@
         {
           "request": "?/hooks",
           "match": false
+        },
+        {
+          "request": "/hooks/stripe?code=abc\u0026state=xyz",
+          "match": true
+        },
+        {
+          "request": "/hooks/stripe?rest_route=/wp/v2/pages",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1\u0026p=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?P=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%72est_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route[]=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest[route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest.route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?+rest_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a=1;page_id=2",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?sitemap-subtype=x",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%zz=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a%00b=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?pp=1\u0026rest=2\u0026q=rest_route",
+          "match": true
+        },
+        {
+          "request": "/stripe/webhook?s",
+          "match": false
         }
       ]
     },
@@ -316,6 +433,66 @@
         {
           "request": "?/hooks",
           "match": false
+        },
+        {
+          "request": "/hooks/stripe?code=abc\u0026state=xyz",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route=/wp/v2/pages",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1\u0026p=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?P=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%72est_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route[]=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest[route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest.route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?+rest_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a=1;page_id=2",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?sitemap-subtype=x",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%zz=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a%00b=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?pp=1\u0026rest=2\u0026q=rest_route",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?s",
+          "match": false
         }
       ]
     },
@@ -440,6 +617,66 @@
         {
           "request": "?/hooks",
           "match": false
+        },
+        {
+          "request": "/hooks/stripe?code=abc\u0026state=xyz",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route=/wp/v2/pages",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1\u0026p=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?P=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%72est_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route[]=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest[route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest.route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?+rest_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a=1;page_id=2",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?sitemap-subtype=x",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%zz=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a%00b=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?pp=1\u0026rest=2\u0026q=rest_route",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?s",
+          "match": false
         }
       ]
     },
@@ -561,6 +798,66 @@
         },
         {
           "request": "?/hooks",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?code=abc\u0026state=xyz",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route=/wp/v2/pages",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1\u0026p=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?P=5",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%72est_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest_route[]=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest[route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?rest.route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?+rest_route=/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a=1;page_id=2",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?sitemap-subtype=x",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?%zz=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?a%00b=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?pp=1\u0026rest=2\u0026q=rest_route",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?s",
           "match": false
         }
       ]
