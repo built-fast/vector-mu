@@ -12,10 +12,13 @@ use JsonException;
  *     {"version": 1, "site_id": "<ULID>", "host": "<preview hostname>",
  *      "control_url": "https://<control domain>", "session_epoch": 0,
  *      "keys": [{"kid": "…", "public_key": "<32 bytes, standard base64>"}],
- *      "revoked_share_links": ["<ULID>"], "ttl": 60}
+ *      "revoked_share_links": ["<ULID>"], "ttl": 60,
+ *      "public": false, "public_paths": ["/hooks/*"]}
  *
- * Every listed field is required and checked; fields it doesn't know are
- * ignored, so Vector Control can add one without breaking older sites.
+ * Every listed field is required and checked, except public and
+ * public_paths: without them the preview hostname is private. Fields it
+ * doesn't know are ignored, so Vector Control can add one without breaking
+ * older sites.
  */
 final class Document {
 
@@ -31,13 +34,17 @@ final class Document {
 	 * @param array<string, string> $keys         Raw Ed25519 public keys by key ID.
 	 * @param array<string, true>   $revoked      Revoked share link IDs.
 	 * @param int                   $ttl          Seconds the document is fresh, clamped.
+	 * @param bool                  $open         Whether the preview hostname is open to anyone.
+	 * @param PublicPath            $publicPaths  Paths open to anyone on the preview hostname.
 	 */
 	private function __construct(
 		public readonly string $controlUrl,
 		public readonly int $sessionEpoch,
 		public readonly array $keys,
 		private readonly array $revoked,
-		public readonly int $ttl
+		public readonly int $ttl,
+		public readonly bool $open,
+		public readonly PublicPath $publicPaths
 	) {
 	}
 
@@ -91,13 +98,35 @@ final class Document {
 			throw new GateException( 'document ttl invalid' );
 		}
 
+		$public = $data['public'] ?? false;
+
+		if ( ! is_bool( $public ) ) {
+			throw new GateException( 'document public invalid' );
+		}
+
+		try {
+			$publicPaths = PublicPath::compile( $data['public_paths'] ?? [] );
+		} catch ( GateException ) {
+			throw new GateException( 'document public_paths invalid' );
+		}
+
 		return new self(
 			$controlUrl,
 			$epoch,
 			self::parseKeys( $data['keys'] ?? null ),
 			self::parseRevoked( $data['revoked_share_links'] ?? null ),
-			max( self::MIN_TTL, min( self::MAX_TTL, $ttl ) )
+			max( self::MIN_TTL, min( self::MAX_TTL, $ttl ) ),
+			$public,
+			$publicPaths
 		);
+	}
+
+	/**
+	 * Whether a request for $requestUri (REQUEST_URI) is open to anyone on
+	 * the preview hostname, with no cookie.
+	 */
+	public function isPublic( string $requestUri ): bool {
+		return $this->open || $this->publicPaths->matches( $requestUri );
 	}
 
 	/**

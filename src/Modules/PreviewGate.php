@@ -259,7 +259,7 @@ HTML;
 			'response' => match ( true ) {
 				Protocol::AUTH_PATH === $path              => $this->auth( $config, $store, $method, $query ),
 				Protocol::PRIVATE_PATH === $path           => $this->privateResponse( $method, $this->link( $config, $store ) ),
-				$this->allowed( $config, $store, self::serverString( $server, 'HTTP_COOKIE' ) ?? '' ) => null,
+				$this->allowed( $config, $store, $uri, self::serverString( $server, 'HTTP_COOKIE' ) ?? '' ) => null,
 				default                                    => $this->privateResponse( $method, $this->link( $config, $store ) ),
 			},
 		];
@@ -378,21 +378,24 @@ HTML;
 	}
 
 	/**
-	 * Whether one of the request's gate cookies admits it.
+	 * Whether the request is open to anyone, by the document's public
+	 * setting and paths, or one of its gate cookies admits it. Without a
+	 * document it's refused.
 	 */
-	private function allowed( Config $config, DocumentStore $store, string $cookieHeader ): bool {
-		$values = self::gateCookies( $cookieHeader );
-
-		if ( [] === $values ) {
-			return false;
-		}
-
+	private function allowed( Config $config, DocumentStore $store, string $uri, string $cookieHeader ): bool {
+		$values   = self::gateCookies( $cookieHeader );
 		$document = $store->current();
 
 		if ( null === $document ) {
-			$this->log( 'Vector MU: preview gate refused a cookie: no gate document' );
+			if ( [] !== $values ) {
+				$this->log( 'Vector MU: preview gate refused a cookie: no gate document' );
+			}
 
 			return false;
+		}
+
+		if ( $document->isPublic( $uri ) ) {
+			return true;
 		}
 
 		$key = Cookie::key( $config->cookieSecret, $document->sessionEpoch );

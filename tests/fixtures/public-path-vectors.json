@@ -1,0 +1,569 @@
+{
+  "comment": "public path test vectors",
+  "max_paths": 20,
+  "max_path_len": 200,
+  "entries": [
+    {
+      "path": "/stripe/webhook",
+      "valid": true,
+      "warn": false
+    },
+    {
+      "path": "/hooks/*",
+      "valid": true,
+      "warn": false
+    },
+    {
+      "path": "/hooks/",
+      "valid": true,
+      "warn": false
+    },
+    {
+      "path": "/wp-admin/*",
+      "valid": true,
+      "warn": true
+    },
+    {
+      "path": "/wp-login.php",
+      "valid": true,
+      "warn": true
+    },
+    {
+      "path": "/",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/*",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/__vector/*",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/hooks/../x",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/hooks/%2e",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/hooks//*",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/hooks*",
+      "valid": false,
+      "warn": false
+    },
+    {
+      "path": "/a?b",
+      "valid": false,
+      "warn": false
+    }
+  ],
+  "matches": [
+    {
+      "name": "prefix",
+      "paths": [
+        "/hooks/*"
+      ],
+      "requests": [
+        {
+          "request": "/",
+          "match": false
+        },
+        {
+          "request": "/hooks",
+          "match": true
+        },
+        {
+          "request": "/hooks/",
+          "match": true
+        },
+        {
+          "request": "/hooks/stripe",
+          "match": true
+        },
+        {
+          "request": "/hooks/stripe?x=1",
+          "match": true
+        },
+        {
+          "request": "/hooks/stripe/deep/er",
+          "match": true
+        },
+        {
+          "request": "/hooksx",
+          "match": false
+        },
+        {
+          "request": "/hooks?x=/../",
+          "match": true
+        },
+        {
+          "request": "/hooks/../wp-admin/",
+          "match": false
+        },
+        {
+          "request": "/hooks/./stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/..",
+          "match": false
+        },
+        {
+          "request": "/hooks//stripe",
+          "match": false
+        },
+        {
+          "request": "//hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/%73tripe",
+          "match": false
+        },
+        {
+          "request": "/%68ooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks\\stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/str ipe",
+          "match": false
+        },
+        {
+          "request": "/hooks/é",
+          "match": false
+        },
+        {
+          "request": "/Hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook/",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?sig=a",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhookx",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php/x",
+          "match": false
+        },
+        {
+          "request": "http://example.com/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "",
+          "match": false
+        },
+        {
+          "request": "?/hooks",
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "exact",
+      "paths": [
+        "/stripe/webhook",
+        "/oauth/callback.php"
+      ],
+      "requests": [
+        {
+          "request": "/",
+          "match": false
+        },
+        {
+          "request": "/hooks",
+          "match": false
+        },
+        {
+          "request": "/hooks/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/deep/er",
+          "match": false
+        },
+        {
+          "request": "/hooksx",
+          "match": false
+        },
+        {
+          "request": "/hooks?x=/../",
+          "match": false
+        },
+        {
+          "request": "/hooks/../wp-admin/",
+          "match": false
+        },
+        {
+          "request": "/hooks/./stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/..",
+          "match": false
+        },
+        {
+          "request": "/hooks//stripe",
+          "match": false
+        },
+        {
+          "request": "//hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/%73tripe",
+          "match": false
+        },
+        {
+          "request": "/%68ooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks\\stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/str ipe",
+          "match": false
+        },
+        {
+          "request": "/hooks/é",
+          "match": false
+        },
+        {
+          "request": "/Hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook",
+          "match": true
+        },
+        {
+          "request": "/stripe/webhook/",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?sig=a",
+          "match": true
+        },
+        {
+          "request": "/stripe/webhookx",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php",
+          "match": true
+        },
+        {
+          "request": "/oauth/callback.php/x",
+          "match": false
+        },
+        {
+          "request": "http://example.com/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "",
+          "match": false
+        },
+        {
+          "request": "?/hooks",
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "exact with a trailing slash",
+      "paths": [
+        "/hooks/"
+      ],
+      "requests": [
+        {
+          "request": "/",
+          "match": false
+        },
+        {
+          "request": "/hooks",
+          "match": false
+        },
+        {
+          "request": "/hooks/",
+          "match": true
+        },
+        {
+          "request": "/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/deep/er",
+          "match": false
+        },
+        {
+          "request": "/hooksx",
+          "match": false
+        },
+        {
+          "request": "/hooks?x=/../",
+          "match": false
+        },
+        {
+          "request": "/hooks/../wp-admin/",
+          "match": false
+        },
+        {
+          "request": "/hooks/./stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/..",
+          "match": false
+        },
+        {
+          "request": "/hooks//stripe",
+          "match": false
+        },
+        {
+          "request": "//hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/%73tripe",
+          "match": false
+        },
+        {
+          "request": "/%68ooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks\\stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/str ipe",
+          "match": false
+        },
+        {
+          "request": "/hooks/é",
+          "match": false
+        },
+        {
+          "request": "/Hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook/",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?sig=a",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhookx",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php/x",
+          "match": false
+        },
+        {
+          "request": "http://example.com/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "",
+          "match": false
+        },
+        {
+          "request": "?/hooks",
+          "match": false
+        }
+      ]
+    },
+    {
+      "name": "none",
+      "paths": [],
+      "requests": [
+        {
+          "request": "/",
+          "match": false
+        },
+        {
+          "request": "/hooks",
+          "match": false
+        },
+        {
+          "request": "/hooks/",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe?x=1",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/deep/er",
+          "match": false
+        },
+        {
+          "request": "/hooksx",
+          "match": false
+        },
+        {
+          "request": "/hooks?x=/../",
+          "match": false
+        },
+        {
+          "request": "/hooks/../wp-admin/",
+          "match": false
+        },
+        {
+          "request": "/hooks/./stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/stripe/..",
+          "match": false
+        },
+        {
+          "request": "/hooks//stripe",
+          "match": false
+        },
+        {
+          "request": "//hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/%73tripe",
+          "match": false
+        },
+        {
+          "request": "/%68ooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks\\stripe",
+          "match": false
+        },
+        {
+          "request": "/hooks/str ipe",
+          "match": false
+        },
+        {
+          "request": "/hooks/é",
+          "match": false
+        },
+        {
+          "request": "/Hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook/",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhook?sig=a",
+          "match": false
+        },
+        {
+          "request": "/stripe/webhookx",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php",
+          "match": false
+        },
+        {
+          "request": "/oauth/callback.php/x",
+          "match": false
+        },
+        {
+          "request": "http://example.com/hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "hooks/stripe",
+          "match": false
+        },
+        {
+          "request": "",
+          "match": false
+        },
+        {
+          "request": "?/hooks",
+          "match": false
+        }
+      ]
+    }
+  ]
+}

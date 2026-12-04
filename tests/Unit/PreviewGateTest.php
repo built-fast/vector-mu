@@ -257,9 +257,95 @@ it( 'reads a cookie from the raw header among others', function (): void {
 	expectPrivate( ( $this->request )( '/', [ 'HTTP_COOKIE' => 'Host-vector_gate=' . $good ] ) );
 } );
 
-it( 'refuses a request with no cookie without fetching the document', function (): void {
+it( 'refuses a request with no cookie when the document opens nothing', function (): void {
 	expectPrivate( ( $this->request )( '/' ) );
+	expect( $this->fetcher->calls )->toHaveCount( 1 )
+		->and( $this->logs )->toBe( [] );
+} );
+
+// --- Public access ------------------------------------------------------------
+
+it( 'lets a request under a public path through with no cookie', function ( string $method, string $uri ): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public_paths' => [ '/hooks/*', '/stripe/webhook' ] ] ) );
+
+	expectAllowed( ( $this->request )( $uri, [ 'REQUEST_METHOD' => $method ] ) );
+} )->with( [
+	[ 'GET', '/hooks' ],
+	[ 'GET', '/hooks/stripe?x=1' ],
+	[ 'POST', '/hooks/stripe/deep' ],
+	[ 'POST', '/stripe/webhook' ],
+	[ 'HEAD', '/stripe/webhook?sig=a' ],
+] );
+
+it( 'keeps every other path private with public paths', function ( string $uri ): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public_paths' => [ '/hooks/*', '/stripe/webhook' ] ] ) );
+
+	expectPrivate( ( $this->request )( $uri ) );
+} )->with( [
+	'/',
+	'/hooksx',
+	'/stripe/webhook/',
+	'/hooks/../wp-admin/',
+	'/hooks/%2e%2e/wp-admin/',
+	'/%68ooks/stripe',
+	'/hooks//stripe',
+	'/hooks\\stripe',
+	'/?/hooks/x',
+	'/__vector/check',
+] );
+
+it( 'lets every request through with no cookie on a public preview', function ( string $uri ): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public' => true ] ) );
+
+	expectAllowed( ( $this->request )( $uri ) );
+} )->with( [ '/', '/wp-admin/', '/a/../b', '/__vector/check' ] );
+
+it( 'still serves the private page and signs in at its own paths on a public preview', function (): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public' => true ] ) );
+
+	expectPrivate( ( $this->request )( '/__vector/private' ) );
+	expect( ( $this->signIn )( GateVectors::token( 'user' )['token'] )['response']['status'] )->toBe( 303 );
+} );
+
+it( 'still admits a cookie on paths that aren\'t public', function (): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public_paths' => [ '/hooks/*' ] ] ) );
+
+	expectAllowed( ( $this->withCookie )( 'user_epoch7', '/wp-admin/' ) );
+} );
+
+it( 'opens only the preview hostname, never another gated host, and fetches nothing there', function ( string $uri ): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public' => true, 'public_paths' => [ '/hooks/*' ] ] ) );
+
+	expectPrivate( ( $this->request )( $uri, [ 'HTTP_HOST' => 'my-site-abc123.ymirsite.com' ] ) );
 	expect( $this->fetcher->calls )->toBe( [] );
+} )->with( [ '/', '/hooks/stripe' ] );
+
+it( 'closes a public path once a refetched document drops it', function (): void {
+	$this->fetcher = FakeFetcher::with( GateVectors::document( [ 'public' => true, 'public_paths' => [ '/hooks/*' ] ] ) );
+
+	expectAllowed( ( $this->request )( '/' ) );
+	expectAllowed( ( $this->request )( '/hooks/x' ) );
+
+	$this->fetcher->answer = FakeFetcher::answer( GateVectors::document( [ 'public_paths' => [] ] ) );
+	$this->now            += 61;
+
+	expectPrivate( ( $this->request )( '/' ) );
+	expectPrivate( ( $this->request )( '/hooks/x' ) );
+} );
+
+it( 'refuses a request under a public path when there\'s no document', function (): void {
+	$this->fetcher = FakeFetcher::with( null );
+
+	expectPrivate( ( $this->request )( '/hooks/x' ) );
+	expect( $this->logs )->not->toContain( 'Vector MU: preview gate refused a cookie: no gate document' );
+} );
+
+it( 'shares the document\'s cache and retry wait with cookie requests', function (): void {
+	$this->fetcher = FakeFetcher::with( null );
+
+	expectPrivate( ( $this->request )( '/' ) );
+	expectPrivate( ( $this->request )( '/' ) );
+	expect( $this->fetcher->calls )->toHaveCount( 1 );
 } );
 
 it( 'serves the private page without a body for HEAD', function (): void {
@@ -723,6 +809,9 @@ it( 'treats a document for another site, host, or version as a failed fetch', fu
 	'string ttl'       => [ [ 'ttl' => '60' ], 'document ttl invalid' ],
 	'bad revocation'   => [ [ 'revoked_share_links' => [ 'x' ] ], 'document has an invalid revoked share link' ],
 	'http control URL' => [ [ 'control_url' => 'http://control.example.test' ], 'document control_url invalid' ],
+	'string public'    => [ [ 'public' => 'true' ], 'document public invalid' ],
+	'bad public path'  => [ [ 'public_paths' => [ '/' ] ], 'document public_paths invalid' ],
+	'public paths map' => [ [ 'public_paths' => [ 'a' => '/hooks' ] ], 'document public_paths invalid' ],
 ] );
 
 it( 'links to Vector Control from the environment when it has no document', function (): void {
