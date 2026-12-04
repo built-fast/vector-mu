@@ -67,6 +67,14 @@ final class PreviewGate implements ModuleInterface {
 
 	public const LOOPBACK_SERVER_KEY = 'HTTP_X_VECTOR_LOOPBACK';
 
+	private const ADMIT_NONE = '';
+
+	private const ADMIT_SITE = 'site';
+
+	private const ADMIT_COOKIE = 'cookie';
+
+	private const ADMIT_PATH = 'path';
+
 	/** /__vector/auth's longest query: a token, a redirect, and their escaping. */
 	private const MAX_QUERY_LENGTH = 3 * ( Protocol::MAX_TOKEN_LENGTH + Protocol::MAX_REDIRECT_LENGTH );
 
@@ -162,6 +170,14 @@ HTML;
 			return;
 		}
 
+		// As nginx's gate does on a dev host: only a request a public path
+		// alone let in is marked, so PublicPathGuard checks its query vars.
+		if ( isset( $result['public_path'] ) ) {
+			$_SERVER[ PublicPathGuard::SERVER_KEY ] = PublicPathGuard::PATH;
+		} else {
+			unset( $_SERVER[ PublicPathGuard::SERVER_KEY ] );
+		}
+
 		if ( $result['gated'] ) {
 			( $this->markPreview ?? self::markPreview( ... ) )();
 		}
@@ -169,11 +185,12 @@ HTML;
 
 	/**
 	 * Decides a request: whether its host is gated, and the gate's own
-	 * response, or null to let WordPress serve it.
+	 * response, or null to let WordPress serve it; public_path when only a
+	 * public path let it in.
 	 *
 	 * @param array<mixed> $server $_SERVER.
 	 * @param string       $sapi   PHP_SAPI.
-	 * @return array{gated: bool, response: array{status: int, headers: list<array{0: string, 1: string}>, body: string}|null}
+	 * @return array{gated: bool, response: array{status: int, headers: list<array{0: string, 1: string}>, body: string}|null, public_path?: true}
 	 */
 	public function handle( array $server, string $sapi ): array {
 		$pass = [
@@ -254,14 +271,35 @@ HTML;
 			$this->log ?? self::errorLog( ... )
 		);
 
+		if ( Protocol::AUTH_PATH === $path ) {
+			return [
+				'gated'    => true,
+				'response' => $this->auth( $config, $store, $method, $query ),
+			];
+		}
+
+		$admission = Protocol::PRIVATE_PATH === $path
+			? self::ADMIT_NONE
+			: $this->admission( $config, $store, $uri, self::serverString( $server, 'HTTP_COOKIE' ) ?? '' );
+
+		if ( self::ADMIT_NONE === $admission ) {
+			return [
+				'gated'    => true,
+				'response' => $this->privateResponse( $method, $this->link( $config, $store ) ),
+			];
+		}
+
+		if ( self::ADMIT_PATH === $admission ) {
+			return [
+				'gated'       => true,
+				'response'    => null,
+				'public_path' => true,
+			];
+		}
+
 		return [
 			'gated'    => true,
-			'response' => match ( true ) {
-				Protocol::AUTH_PATH === $path              => $this->auth( $config, $store, $method, $query ),
-				Protocol::PRIVATE_PATH === $path           => $this->privateResponse( $method, $this->link( $config, $store ) ),
-				$this->allowed( $config, $store, self::serverString( $server, 'HTTP_COOKIE' ) ?? '' ) => null,
-				default                                    => $this->privateResponse( $method, $this->link( $config, $store ) ),
-			},
+			'response' => null,
 		];
 	}
 
@@ -378,20 +416,40 @@ HTML;
 	}
 
 	/**
-	 * Whether one of the request's gate cookies admits it.
+	 * Why the request gets in: the preview is public, one of its gate
+	 * cookies admits it, or its path is public, in that order; or that it
+	 * doesn't. Without a document it's refused.
 	 */
-	private function allowed( Config $config, DocumentStore $store, string $cookieHeader ): bool {
-		$values = self::gateCookies( $cookieHeader );
-
-		if ( [] === $values ) {
-			return false;
-		}
-
+	private function admission( Config $config, DocumentStore $store, string $uri, string $cookieHeader ): string {
+		$values   = self::gateCookies( $cookieHeader );
 		$document = $store->current();
 
 		if ( null === $document ) {
-			$this->log( 'Vector MU: preview gate refused a cookie: no gate document' );
+			if ( [] !== $values ) {
+				$this->log( 'Vector MU: preview gate refused a cookie: no gate document' );
+			}
 
+			return self::ADMIT_NONE;
+		}
+
+		if ( $document->open ) {
+			return self::ADMIT_SITE;
+		}
+
+		if ( $this->cookieAdmits( $config, $document, $values ) ) {
+			return self::ADMIT_COOKIE;
+		}
+
+		return $document->publicPaths->matches( $uri ) ? self::ADMIT_PATH : self::ADMIT_NONE;
+	}
+
+	/**
+	 * Whether one of the gate cookie values is valid and unrevoked.
+	 *
+	 * @param list<string> $values
+	 */
+	private function cookieAdmits( Config $config, Document $document, array $values ): bool {
+		if ( [] === $values ) {
 			return false;
 		}
 

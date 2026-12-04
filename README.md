@@ -141,9 +141,24 @@ It's on only in the `lambda` runtime, as vector-mu's first module.
   `303` to `r` when it's a safe relative path, `/` otherwise. A refused token, or a
   share token whose link is revoked, gets the private page. Other methods get `405`.
 - Every other request there needs a valid cookie whose share link, if any, isn't in the
-  document's `revoked_share_links`. Otherwise it gets the private page: `401`, no
+  document's `revoked_share_links`, unless the document opens it to anyone: `public`
+  is `true`, or the request's path matches one of `public_paths` (for inbound
+  webhooks and OAuth callbacks). Otherwise it gets the private page: `401`, no
   site content, with a link to the site in Vector Control
-  (`<control_url>/sites/<site ID>`). `/__vector/private` is that page.
+  (`<control_url>/sites/<site ID>`). `/__vector/private` is that page, and
+  `/__vector/auth` signs in even on a public preview.
+- A public path is an exact path, such as `/stripe/webhook`, or a prefix ending in
+  `/*`, such as `/hooks/*`, which matches `/hooks` and everything under `/hooks/`.
+  The request's path (before any `?`) is compared byte for byte, case-sensitively; a
+  path with `%`, `\`, `//`, a `.` or `..` segment, or a byte outside printable ASCII
+  never matches, so it stays private. Nor does a request whose query has a key
+  WordPress core routes on (`rest_route`, `p`, `page_id`, `feed`, and the rest of
+  its public query vars), however it's encoded, since WordPress would serve what the
+  key names instead. A valid cookie is checked before the paths. Public access
+  applies only on `VECTOR_PREVIEW_HOST`: other gated hosts stay private and never
+  fetch.
+- A request only a public path let in is marked for the
+  [public path guard](#public-path-guard).
 - Exempt, on every gated host: `GET`/`HEAD /__vector/build`, anything that isn't an HTTP request (Ymir's
   console and cron run PHP's CLI), and a request whose `X-Vector-Loopback` equals
   `VECTOR_LOOPBACK_SECRET` (compared in constant time).
@@ -159,8 +174,10 @@ extension (not WordPress's HTTP API, whose filters could weaken it): HTTPS only,
 TLS verified, no redirects or proxy, a 3-second deadline, and a 64 KiB body cap.
 The document must have `version` 1, the URL's site ID as `site_id`, and
 `VECTOR_PREVIEW_HOST` as `host`, plus a valid `control_url`, `session_epoch`, 1 to 8
-`keys`, `revoked_share_links`, and an integer `ttl`; fields it doesn't know are
-ignored. Anything else is a failed fetch.
+`keys`, `revoked_share_links`, and an integer `ttl`. `public` (a boolean) and
+`public_paths` (at most 20 valid paths, no repeats) are optional; without them the
+preview hostname is private. Fields it doesn't know are ignored. Anything else is a
+failed fetch.
 
 - The document is cached in `<temp dir>/vector-mu-gate-<site id>.json` (0600,
   written atomically), so a warm container's requests share it, and is fresh for
@@ -169,7 +186,10 @@ ignored. Anything else is a failed fetch.
   is used until 1 hour after it was fetched; after that, or in a cold container with
   no document, the gate refuses everyone. A failed fetch isn't retried for 10
   seconds.
-- A request with no gate cookie never fetches.
+- On `VECTOR_PREVIEW_HOST`, every gated request but the build endpoint and loopback
+  requests reads the document, with or without a cookie, so a change to public
+  access reaches the site within the document's `ttl`. Other gated hosts never
+  fetch.
 
 As for the build endpoint, what runs before vector-mu isn't gated: an
 `advanced-cache.php` drop-in that serves cached pages, or a must-use plugin whose file
@@ -177,7 +197,22 @@ sorts before `vector-mu.php`, runs for every request first.
 
 Tokens, cookies, and secrets are never logged. The token and cookie code is tested
 against fixed test vectors
-(`tests/fixtures/gate-vectors.json`).
+(`tests/fixtures/gate-vectors.json`), and public path matching against
+`tests/fixtures/public-path-vectors.json`.
+
+## Public path guard
+
+WordPress routes on query vars from the query string and from a POST body, so a
+public path alone would let `rest_route=/wp/v2/pages` in a form body read the rest
+of a private site. When a request got past the access gate only by a public path,
+the gate sets `$_SERVER['VECTOR_GATE_PUBLIC']` to `path`: on a dev host nginx passes
+the dev gate's verdict, and on Lambda the preview gate sets it (and clears it for
+any other request). The `PublicPathGuard` module, in every runtime, then hooks
+`parse_request` before anything else, the REST API included, and answers `403`
+(`Cache-Control: private, no-store`) if any of WordPress's public query vars, a
+plugin's own included, is a key of `$_GET` or `$_POST`. Requests a cookie, a public
+site, or the loopback secret let in aren't checked. Code that routes on its own
+parameters before WordPress parses the request isn't covered.
 
 ## Loopback header
 

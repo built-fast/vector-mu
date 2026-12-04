@@ -9,13 +9,14 @@ use VectorMU\Modules\BuildEndpoint;
 use VectorMU\Modules\DevMailCapture;
 use VectorMU\Modules\LoopbackHeader;
 use VectorMU\Modules\PreviewGate;
+use VectorMU\Modules\PublicPathGuard;
 use VectorMU\Modules\VendorPlugins;
 use VectorMU\Modules\WordPressLogin;
 use VectorMU\Modules\YmirConflictGuard;
 
 final class Plugin {
 
-	public const VERSION = '0.8.0';
+	public const VERSION = '0.9.0';
 
 	private static bool $booted = false;
 
@@ -25,6 +26,8 @@ final class Plugin {
 		// redirected to the live site) before any other module or site code
 		// runs. It exempts the build endpoint.
 		PreviewGate::class,
+		// After the gate, which marks a request only a public path let in.
+		PublicPathGuard::class,
 		// Next, so it answers before any other module or site code runs.
 		BuildEndpoint::class,
 		YmirConflictGuard::class,
