@@ -47,6 +47,9 @@ set as WordPress expects; the variables below are vector-mu's part.
 | --- | --- | --- |
 | `VECTOR_RUNTIME` | always, to `lambda` | unset or empty still resolves to `lambda` (see [Runtime](#runtime)) |
 | `VECTOR_SES_CONFIGURATION_SET` | always, to the site's SES configuration set | `wp_mail()` refuses every send |
+| `VECTOR_MAIL_HOURLY_LIMIT` | always, to the sends allowed per UTC hour | `wp_mail()` refuses every send (see [Send limits](#send-limits)) |
+| `VECTOR_MAIL_DAILY_LIMIT` | always, to the sends allowed per UTC day | as above |
+| `VECTOR_MAIL_SENDER` | always, to `ses` or `wordpress` | as above |
 | `VECTOR_PREVIEW_HOST` | always (a Ymir secret), to the preview hostname | the [preview gate](#preview-gate) refuses every request |
 | `VECTOR_GATE_DOCUMENT_URL` | always (a Ymir secret), to `https://<control domain>/api/v1/gate/previews/<site ID>` | as above |
 | `VECTOR_GATE_DOCUMENT_TOKEN` | always (a Ymir secret), 32 random bytes, unpadded base64url | as above |
@@ -66,8 +69,41 @@ complaints and the site can't drop or spoof it. When the variable is missing, em
 or invalid, the fork doesn't call SES: `wp_mail()` fires `wp_mail_failed` with a
 `WP_Error` whose message names the variable (never its value) and returns false.
 
-Send limits, the escape hatch to the site's own mailer, and SES readiness checks
-are deferred.
+SES readiness checks are deferred.
+
+### Send limits
+
+The `MailLimit` module caps how much mail a production site sends, whichever sender
+then sends it. It reads three variables with `getenv`:
+
+| Variable | Valid values | Meaning |
+| --- | --- | --- |
+| `VECTOR_MAIL_HOURLY_LIMIT` | a decimal integer from 0 to 1000000, digits only (no sign, spaces, or decimal point) | sends allowed per UTC hour |
+| `VECTOR_MAIL_DAILY_LIMIT` | as above | sends allowed per UTC day |
+| `VECTOR_MAIL_SENDER` | `ses` or `wordpress` | `ses`: the bundled fork's `wp_mail()` sends through SES. `wordpress`: the fork leaves `wp_mail()` alone, so core's sends, and with it any mailer plugin the site uses (SMTP or an API) |
+
+It hooks `pre_wp_mail` at the earliest priority, so it runs before any mailer
+plugin's `pre_wp_mail`, for both senders (the fork's `wp_mail()` applies
+`pre_wp_mail` as core's does). A value an earlier filter returned is passed through.
+Otherwise each `wp_mail()` call:
+
+1. Is refused when any of the three variables is missing, empty, malformed, or
+   unknown, or when either limit is 0 (without touching the database).
+2. Counts against the current UTC hour and day in the
+   `{$wpdb->base_prefix}vector_mail_counts` table (`bucket`, such as `2026-12-04T09`
+   or `2026-12-04`, and `count`), which it creates if missing, once a request. Each
+   bucket is raised with one atomic upsert, so concurrent requests can't both take
+   the last send. An attempt counts even when it's refused.
+3. Is refused when either new count is over its limit, or when any query fails.
+
+The first send of a UTC day deletes buckets from before yesterday.
+
+A refusal fires `wp_mail_failed` with a `WP_Error` (the message names the variable
+or the limit, never a variable's value; the data is `to`, `subject`, `message`,
+`headers`, and `attachments`, as core reports them) and makes `wp_mail()` return
+false. The module is on only in the `lambda` runtime, and not where
+[dev mail capture](#dev-mail-capture) is on, so WP-CLI and cron on a dev host are
+never limited.
 
 ### Build endpoint
 
@@ -322,7 +358,8 @@ into a pinned WordPress against a MySQL server and checks that it loads with no
 `YMIR_*` or `AWS_*` variables, as `dev` (no fork, uploads served from disk) and with
 `VECTOR_RUNTIME` unset (`lambda`), that `dev` captures `wp_mail()` through a
 stand-in capture binary even with SMTP configured, that `lambda` refuses to send
-without `VECTOR_SES_CONFIGURATION_SET`, and that the preview gate fails closed
+without `VECTOR_SES_CONFIGURATION_SET`, that `lambda` enforces the send limits
+against real MySQL with either sender, and that the preview gate fails closed
 without its variables and in a cold container that can't reach Vector Control. See the script for its settings;
 CI runs it against MySQL 8.4.
 

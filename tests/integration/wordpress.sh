@@ -34,9 +34,18 @@
 #   (with noindex), and the loopback secret gets through to WordPress. With a
 #   public host and WP_HOME on it, the preview hostname redirects 301 there,
 #   keeping path and query, and /__vector/build still answers.
-# - Production mail: with VECTOR_RUNTIME unset and no
-#   VECTOR_SES_CONFIGURATION_SET, the fork's wp_mail() refuses the send before
-#   calling SES.
+# - Production mail: with VECTOR_RUNTIME unset, the send limits' variables set,
+#   and no VECTOR_SES_CONFIGURATION_SET, the fork's wp_mail() refuses the send
+#   before calling SES.
+# - Send limits: with VECTOR_RUNTIME unset, wp_mail() is refused when a limit
+#   variable is missing or a limit is 0 (with no table made), and otherwise
+#   counted in the vector_mail_counts table against real MySQL: the hourly
+#   limit refuses the third send, rows from an earlier hour still count toward
+#   the daily limit, the first send of a day prunes old buckets, and the
+#   upsert's affected rows and LAST_INSERT_ID() behave as the module expects.
+#   VECTOR_MAIL_SENDER=wordpress leaves core's wp_mail() in place, still
+#   limited; ses leaves the fork's. A later pre_wp_mail filter stands in for
+#   the sender, so nothing is sent.
 #
 # Needs php (with mysqli), curl, a MySQL server, and what bin/build-release
 # needs when no artifact is given. Settings (environment):
@@ -71,6 +80,8 @@ WP_CLI="$WORK_DIR/wp-cli.phar"
 SERVER_PID=""
 # Extra variables for clean_env: the preview gate's, when set.
 GATE_ENV=()
+# Extra variables for clean_env: the send limits', when set.
+MAIL_ENV=()
 GATE_SECRETS=(
 	"VECTOR_GATE_DOCUMENT_URL=https://control.invalid/api/v1/gate/previews/01JD3V7Q8M2X4Y6Z9ABCDEFGHK"
 	"VECTOR_GATE_DOCUMENT_TOKEN=3Sbj1NMLfeNNH_HKBee_FbUUViRBsawucl6GW--K__w"
@@ -109,13 +120,14 @@ sha256() {
 }
 
 # Sets CLEAN_ENV to a minimal environment: no YMIR_* or AWS_* variables,
-# VECTOR_RUNTIME only when $RUNTIME is set, and $GATE_ENV.
+# VECTOR_RUNTIME only when $RUNTIME is set, $GATE_ENV, and $MAIL_ENV.
 set_clean_env() {
 	CLEAN_ENV=("PATH=$PATH" "HOME=$WORK_DIR" "WP_CLI_DISABLE_AUTO_CHECK_UPDATE=1")
 	if [[ -n "${RUNTIME+x}" ]]; then
 		CLEAN_ENV+=("VECTOR_RUNTIME=$RUNTIME")
 	fi
 	CLEAN_ENV+=(${GATE_ENV[@]+"${GATE_ENV[@]}"})
+	CLEAN_ENV+=(${MAIL_ENV[@]+"${MAIL_ENV[@]}"})
 }
 
 # Runs a command with the minimal environment.
@@ -568,14 +580,140 @@ rm -f "$CAPTURE_DIR/exit"
 
 unset RUNTIME
 check_eq "unset: mail capture only where the binary exists" \
-	"$(wp eval 'echo has_filter( "pre_wp_mail" ) ? "on" : "off";')" \
+	"$(wp eval 'global $wp_filter;
+$on = false;
+foreach ( isset( $wp_filter["pre_wp_mail"] ) ? $wp_filter["pre_wp_mail"]->callbacks : [] as $callbacks ) {
+	foreach ( $callbacks as $callback ) {
+		$on = $on || ( is_array( $callback["function"] ) && $callback["function"][0] instanceof VectorMU\Modules\DevMailCapture );
+	}
+}
+echo $on ? "on" : "off";')" \
 	"$(if [[ -x /opt/vector/bin/vector-sendmail ]]; then echo on; else echo off; fi)"
+
+# --- Send limits -------------------------------------------------------------
+
+# With VECTOR_RUNTIME unset and no capture binary, MailLimit is on. Each probe
+# is its own request (and database connection). The later pre_wp_mail filter
+# stands in for the sender: a send the limiter lets through returns true there,
+# so nothing is sent, and one it refuses keeps its false. The probe prints
+# whose wp_mail() is defined: "core" or "fork".
+LIMIT_PROBE='
+add_action( "wp_mail_failed", static function ( $error ) {
+	echo "wp_mail_failed: ", $error->get_error_message(), " ";
+} );
+add_filter( "pre_wp_mail", static fn ( $result ) => $result ?? true );
+$file = ( new ReflectionFunction( "wp_mail" ) )->getFileName();
+echo str_ends_with( $file, "/wp-includes/pluggable.php" ) ? "core" : ( str_ends_with( $file, "/vector-wordpress-plugin/pluggable.php" ) ? "fork" : $file ), " ";
+var_export( wp_mail( "ada@example.com", "Limited subject", "Limited body" ) );
+'
+
+# Runs PHP with $wpdb and $table (the counts table) in scope.
+mail_sql() {
+	wp eval 'global $wpdb; $table = $wpdb->base_prefix . "vector_mail_counts"; '"$1"
+}
+
+# The counts table's rows as "day=N hour=N ..." (an hour bucket is "hour"),
+# or "none" when the table doesn't exist.
+MAIL_COUNTS='
+if ( null === $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $table ) ) ) {
+	echo "none";
+	return;
+}
+$out = [];
+foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT bucket, count FROM %i ORDER BY bucket", $table ) ) as $row ) {
+	$out[] = ( str_contains( $row->bucket, "T" ) ? "hour" : "day" ) . "=" . $row->count;
+}
+echo implode( " ", $out );
+'
+
+MAIL_TRUNCATE='$wpdb->query( $wpdb->prepare( "TRUNCATE TABLE %i", $table ) );'
+
+LIMIT_ERROR="isn't a whole number from 0 to 1000000"
+
+unset RUNTIME
+MAIL_ENV=("VECTOR_MAIL_DAILY_LIMIT=3" "VECTOR_MAIL_SENDER=wordpress")
+check_eq "limits: a missing variable refuses, naming it" "$(wp eval "$LIMIT_PROBE")" \
+	"core wp_mail_failed: Email not sent: the VECTOR_MAIL_HOURLY_LIMIT environment variable is missing or $LIMIT_ERROR false"
+MAIL_ENV=("VECTOR_MAIL_HOURLY_LIMIT=2" "VECTOR_MAIL_DAILY_LIMIT=-3" "VECTOR_MAIL_SENDER=wordpress")
+result="$(wp eval "$LIMIT_PROBE")"
+check_eq "limits: an invalid variable refuses, naming it" "$result" \
+	"core wp_mail_failed: Email not sent: the VECTOR_MAIL_DAILY_LIMIT environment variable is missing or $LIMIT_ERROR false"
+case "$result" in
+*-3*) fail "limits: the refusal includes the variable's value" ;;
+*) pass "limits: the refusal leaves out the variable's value" ;;
+esac
+MAIL_ENV=("VECTOR_MAIL_HOURLY_LIMIT=2" "VECTOR_MAIL_DAILY_LIMIT=3" "VECTOR_MAIL_SENDER=smtp")
+check_eq "limits: an unknown sender refuses" "$(wp eval "$LIMIT_PROBE")" \
+	"fork wp_mail_failed: Email not sent: the VECTOR_MAIL_SENDER environment variable is missing or isn't \"ses\" or \"wordpress\" false"
+MAIL_ENV=("VECTOR_MAIL_HOURLY_LIMIT=0" "VECTOR_MAIL_DAILY_LIMIT=3" "VECTOR_MAIL_SENDER=wordpress")
+check_eq "limits: a limit of 0 refuses" "$(wp eval "$LIMIT_PROBE")" \
+	"core wp_mail_failed: Email not sent: the site's hourly send limit is 0 false"
+check_eq "limits: no table before a counted send" "$(mail_sql "$MAIL_COUNTS")" "none"
+
+MAIL_ENV=("VECTOR_MAIL_HOURLY_LIMIT=2" "VECTOR_MAIL_DAILY_LIMIT=3" "VECTOR_MAIL_SENDER=wordpress")
+check_eq "limits: the first send passes, through core's wp_mail()" "$(wp eval "$LIMIT_PROBE")" "core true"
+check_eq "limits: the first send makes the table and both buckets" "$(mail_sql "$MAIL_COUNTS")" "day=1 hour=1"
+check_eq "limits: the second send passes" "$(wp eval "$LIMIT_PROBE")" "core true"
+check_eq "limits: the third send is over the hourly limit" "$(wp eval "$LIMIT_PROBE")" \
+	"core wp_mail_failed: Email not sent: the site's hourly send limit was reached false"
+check_eq "limits: the refused attempt counts too" "$(mail_sql "$MAIL_COUNTS")" "day=3 hour=3"
+check_eq "limits: the table's columns" \
+	"$(mail_sql 'foreach ( $wpdb->get_results( $wpdb->prepare( "SHOW COLUMNS FROM %i", $table ) ) as $c ) { echo $c->Field, ":", $c->Type, ":", $c->Null, ":", $c->Key, " "; }')" \
+	"bucket:varchar(16):NO:PRI count:int unsigned:NO: "
+
+# Two sends from an earlier hour today: this hour's bucket is new, but the day
+# already has 2, so one more passes and the next is over the daily limit.
+mail_sql "$MAIL_TRUNCATE"'
+$now = time();
+foreach ( [ gmdate( "Y-m-d", $now ) => 2, gmdate( "Y-m-d", $now ) . "T" . ( gmdate( "H", $now ) === "00" ? "99" : sprintf( "%02d", (int) gmdate( "H", $now ) - 1 ) ) => 2 ] as $bucket => $count ) {
+	$wpdb->query( $wpdb->prepare( "INSERT INTO %i (bucket, count) VALUES (%s, %d)", $table, $bucket, $count ) );
+}'
+check_eq "limits: a send in a new hour passes" "$(wp eval "$LIMIT_PROBE")" "core true"
+check_eq "limits: the next is over the daily limit" "$(wp eval "$LIMIT_PROBE")" \
+	"core wp_mail_failed: Email not sent: the site's daily send limit was reached false"
+check_eq "limits: an earlier hour's bucket is left alone" \
+	"$(mail_sql 'echo $wpdb->get_var( $wpdb->prepare( "SELECT GROUP_CONCAT(count ORDER BY bucket) FROM %i", $table ) );')" \
+	"4,2,2"
+
+# The first send of a day prunes every bucket before yesterday, of both kinds.
+mail_sql "$MAIL_TRUNCATE"'
+$day = static fn ( int $ago ): string => gmdate( "Y-m-d", time() - $ago * DAY_IN_SECONDS );
+foreach ( [ $day( 3 ), $day( 3 ) . "T23", $day( 2 ), $day( 2 ) . "T00", $day( 2 ) . "T23", $day( 1 ), $day( 1 ) . "T05" ] as $bucket ) {
+	$wpdb->query( $wpdb->prepare( "INSERT INTO %i (bucket, count) VALUES (%s, 1)", $table, $bucket ) );
+}'
+check_eq "limits: the first send of the day passes" "$(wp eval "$LIMIT_PROBE")" "core true"
+check_eq "limits: buckets from before yesterday are pruned" \
+	"$(mail_sql '$day = static fn ( int $ago ): string => gmdate( "Y-m-d", time() - $ago * DAY_IN_SECONDS );
+$got = $wpdb->get_col( $wpdb->prepare( "SELECT bucket FROM %i ORDER BY bucket", $table ) );
+echo implode( " ", str_replace( [ $day( 3 ), $day( 2 ), $day( 1 ), $day( 0 ) ], [ "D-3", "D-2", "D-1", "D0" ], $got ) );')" \
+	"D-2 D-2T00 D-2T23 D-1 D-1T05 D0 D0T$(date -u +%H)"
+
+# What the module relies on: 1 affected row for an insert and 2 for an update,
+# and LAST_INSERT_ID() set only by the update (an insert leaves the
+# connection's earlier value, since the table has no AUTO_INCREMENT).
+check_eq "limits: MySQL's upsert semantics" \
+	"$(mail_sql "$MAIL_TRUNCATE"'
+$upsert = static function ( string $bucket ) use ( $wpdb, $table ): string {
+	$wpdb->query( $wpdb->prepare( "INSERT INTO %i (bucket, count) VALUES (%s, 1) ON DUPLICATE KEY UPDATE count = LAST_INSERT_ID(count + 1)", $table, $bucket ) );
+	return $wpdb->rows_affected . ":" . $wpdb->get_var( "SELECT LAST_INSERT_ID()" );
+};
+echo $upsert( "a" ), " ", $upsert( "a" ), " ", $upsert( "a" ), " ", $upsert( "b" );')" \
+	"1:0 2:2 2:3 1:3"
+
+# With ses, the fork's wp_mail() is in place, and limited the same way.
+mail_sql "$MAIL_TRUNCATE"
+MAIL_ENV=("VECTOR_MAIL_HOURLY_LIMIT=1" "VECTOR_MAIL_DAILY_LIMIT=3" "VECTOR_MAIL_SENDER=ses")
+check_eq "limits: ses keeps the fork's wp_mail(), and a send passes" "$(wp eval "$LIMIT_PROBE")" "fork true"
+check_eq "limits: the fork's wp_mail() is limited too" "$(wp eval "$LIMIT_PROBE")" \
+	"fork wp_mail_failed: Email not sent: the site's hourly send limit was reached false"
+mail_sql "$MAIL_TRUNCATE"
 
 # --- Production mail without a configuration set ---------------------------
 
-# With VECTOR_RUNTIME unset the fork's SES wp_mail() is in place. Without
-# VECTOR_SES_CONFIGURATION_SET (clean_env never passes it) it refuses the send
-# before calling SES.
+# With VECTOR_RUNTIME unset and sender ses, the fork's SES wp_mail() is in
+# place. Within the limits and without VECTOR_SES_CONFIGURATION_SET (clean_env
+# never passes it) it refuses the send before calling SES.
+MAIL_ENV=("VECTOR_MAIL_HOURLY_LIMIT=10" "VECTOR_MAIL_DAILY_LIMIT=10" "VECTOR_MAIL_SENDER=ses")
 LAMBDA_MAIL_PROBE='
 add_action( "wp_mail_failed", static function ( $error ) {
 	echo "wp_mail_failed: ", $error->get_error_message(), " ";
@@ -589,6 +727,7 @@ case "$result" in
 	;;
 *) fail "unset: wp_mail() without VECTOR_SES_CONFIGURATION_SET gave '$result'" ;;
 esac
+MAIL_ENV=()
 
 if [[ "$FAILURES" -gt 0 ]]; then
 	die "$FAILURES check(s) failed"
