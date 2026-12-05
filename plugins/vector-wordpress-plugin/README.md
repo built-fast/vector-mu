@@ -52,7 +52,16 @@ hooks, the `$ymir` global, the `ymir/v1` REST namespace and the `ymir-public://`
   called: `wp_mail()` returns false and fires `wp_mail_failed`. The value is never
   included in the error. The existing `EmailTest` was updated for this, and
   `SesConfigurationSetTest` and `PluggableWpMailTest` were added.
-- Version set to `1.29.0-vector.3`.
+- `pre_wp_mail`: the fork's `wp_mail()` in `pluggable.php` applies the `wp_mail` filter
+  and then `pre_wp_mail` with the filtered arguments, as core's does, before it
+  touches the email client. A non-null result is returned (as a bool) without
+  sending, so a `pre_wp_mail` filter (such as vector-mu's send limits) can stop or
+  replace an SES send. `PluggableWpMailTest` covers it.
+- Mail sender: `EmailConfiguration` turns SES sending off, as `YMIR_DISABLE_EMAIL_SENDING`
+  does, when `VECTOR_MAIL_SENDER` is exactly `wordpress`. The fork then doesn't
+  replace `wp_mail()`, so core's (and any mailer plugin) sends. Any other value
+  leaves SES on. `EmailConfigurationTest` was added.
+- Version set to `1.29.0-vector.4`.
 - `.php-cs-fixer.dist.php` no longer enforces the upstream file header, so modified
   files can carry a "Modified by Vector" notice.
 - Removed upstream release tooling (`.github/`, release-please config).

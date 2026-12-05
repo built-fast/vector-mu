@@ -6,6 +6,7 @@ declare(strict_types=1);
  * This file is part of Ymir WordPress plugin.
  *
  * (c) Carl Alexander <support@ymirapp.com>
+ * Modified by Vector (2026). See README.md for a summary of changes.
  *
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
@@ -42,6 +43,9 @@ class EmailConfiguration implements ContainerConfigurationInterface
             } elseif (false !== getenv('YMIR_DISABLE_SES') && (bool) getenv('YMIR_DISABLE_SES')) {
                 return false;
             } elseif (defined('YMIR_DISABLE_SES') && (bool) YMIR_DISABLE_SES) {
+                return false;
+            } elseif ('wordpress' === getenv('VECTOR_MAIL_SENDER')) {
+                // The site sends with core's "wp_mail" (and so its own mailer plugin) instead of SES.
                 return false;
             }
 
