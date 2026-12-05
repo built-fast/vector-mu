@@ -43,6 +43,15 @@ if ($ymir->isEmailSendingEnabled() && function_exists('wp_mail') && !in_array($p
         try {
             global $ymir;
 
+            $attributes = apply_filters('wp_mail', compact('to', 'subject', 'message', 'headers', 'attachments'));
+
+            // As core's wp_mail() does, let a "pre_wp_mail" filter short-circuit the send.
+            $preWpMail = apply_filters('pre_wp_mail', null, $attributes);
+
+            if (null !== $preWpMail) {
+                return (bool) $preWpMail;
+            }
+
             if (!$ymir instanceof Plugin) {
                 throw new \RuntimeException('Vector plugin isn\'t active');
             }
@@ -55,8 +64,6 @@ if ($ymir->isEmailSendingEnabled() && function_exists('wp_mail') && !in_array($p
             } elseif (!$email instanceof Email) {
                 throw new \RuntimeException('Unable to create an email object');
             }
-
-            $attributes = apply_filters('wp_mail', compact('to', 'subject', 'message', 'headers', 'attachments'));
 
             $email->to($attributes['to'] ?? $to);
             $email->subject($attributes['subject'] ?? $subject);

@@ -8,6 +8,7 @@ use VectorMU\Contracts\ModuleInterface;
 use VectorMU\Modules\BuildEndpoint;
 use VectorMU\Modules\DevMailCapture;
 use VectorMU\Modules\LoopbackHeader;
+use VectorMU\Modules\MailLimit;
 use VectorMU\Modules\PreviewGate;
 use VectorMU\Modules\PublicPathGuard;
 use VectorMU\Modules\VendorPlugins;
@@ -16,7 +17,7 @@ use VectorMU\Modules\YmirConflictGuard;
 
 final class Plugin {
 
-	public const VERSION = '0.10.0';
+	public const VERSION = '0.11.0';
 
 	private static bool $booted = false;
 
@@ -37,6 +38,8 @@ final class Plugin {
 		VendorPlugins::class,
 		LoopbackHeader::class,
 		DevMailCapture::class,
+		// Production's send limits; off wherever dev mail capture is on.
+		MailLimit::class,
 		WordPressLogin::class,
 	];
 

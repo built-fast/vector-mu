@@ -99,6 +99,7 @@ class PluggableWpMailTest extends TestCase
         remove_all_actions('wp_mail_failed');
         remove_all_actions('phpmailer_init');
         remove_all_filters('wp_mail');
+        remove_all_filters('pre_wp_mail');
         unset($GLOBALS['ymir'], $GLOBALS['pagenow']);
     }
 
@@ -113,6 +114,66 @@ class PluggableWpMailTest extends TestCase
             'too long' => [str_repeat('a', 65)],
             'header injection' => ["vector-site\r\nBcc: someone@example.com"],
         ];
+    }
+
+    /**
+     * Results of a "pre_wp_mail" filter that short-circuit the send.
+     */
+    public static function preWpMailResults(): array
+    {
+        return [
+            'refused' => [false],
+            'sent elsewhere' => [true],
+        ];
+    }
+
+    public function testPreWpMailNullSends(): void
+    {
+        putenv(SesConfigurationSet::ENV.'=vector-site');
+
+        add_filter('pre_wp_mail', function ($return) {
+            return $return;
+        });
+
+        $message = $this->sendExpectingSesCall();
+
+        $this->assertSame(['X-SES-CONFIGURATION-SET: vector-site'], $this->configurationSetHeaders($message));
+        $this->assertSame([], $this->failures);
+    }
+
+    /**
+     * @dataProvider preWpMailResults
+     */
+    public function testPreWpMailShortCircuitsWithoutCallingSes(bool $result): void
+    {
+        putenv(SesConfigurationSet::ENV.'=vector-site');
+
+        $seen = null;
+
+        add_filter('wp_mail', function (array $attributes) {
+            $attributes['subject'] = 'Filtered subject';
+
+            return $attributes;
+        });
+        add_filter('pre_wp_mail', function ($return, $attributes) use (&$seen, $result) {
+            $seen = [$return, $attributes];
+
+            return $result;
+        }, 10, 2);
+
+        $this->http->expects($this->never())->method('request');
+
+        $this->assertSame($result, wp_mail('to@example.com', 'Subject', 'Body', ['X-Foo: bar']));
+
+        // The filter sees the "wp_mail" filter's attributes, as core passes them.
+        $this->assertSame([null, [
+            'to' => 'to@example.com',
+            'subject' => 'Filtered subject',
+            'message' => 'Body',
+            'headers' => ['X-Foo: bar'],
+            'attachments' => [],
+        ]], $seen);
+        $this->assertSame([], $this->failures);
     }
 
     /**
