@@ -16,9 +16,12 @@ use VectorMU\Modules\YmirConflictGuard;
 
 final class Plugin {
 
-	public const VERSION = '0.9.0';
+	public const VERSION = '0.10.0';
 
 	private static bool $booted = false;
+
+	/** Whether gate() ran the preview gate for this request. */
+	private static bool $gated = false;
 
 	/** @var list<class-string<ModuleInterface>> */
 	private const MODULES = [
@@ -47,6 +50,26 @@ final class Plugin {
 		self::registerModules();
 	}
 
+	/**
+	 * Runs the preview gate before WordPress loads, at most once a request.
+	 *
+	 * The early entry, gate.php, calls it. Loaded through PHP's
+	 * auto_prepend_file, or required from the site's configuration, it lets
+	 * the gate decide a request before any of the site's own code runs: a
+	 * PHP file requested directly, wp-config.php, drop-ins such as
+	 * advanced-cache.php, and must-use plugins that sort before this one.
+	 * boot() then skips the gate's module.
+	 */
+	public static function gate(): void {
+		if ( self::$gated ) {
+			return;
+		}
+
+		self::$gated = true;
+		self::defineConstants();
+		( new PreviewGate() )->register();
+	}
+
 	private static function defineConstants(): void {
 		if ( ! defined( 'VECTOR_MU_VERSION' ) ) {
 			define( 'VECTOR_MU_VERSION', self::VERSION );
@@ -62,9 +85,23 @@ final class Plugin {
 	}
 
 	private static function registerModules(): void {
-		foreach ( self::MODULES as $moduleClass ) {
+		foreach ( self::modules() as $moduleClass ) {
 			$module = new $moduleClass();
 			$module->register();
 		}
+	}
+
+	/**
+	 * The modules boot() registers, in order: every module but the preview
+	 * gate once gate() has decided the request.
+	 *
+	 * @return list<class-string<ModuleInterface>>
+	 */
+	public static function modules(): array {
+		if ( ! self::$gated ) {
+			return self::MODULES;
+		}
+
+		return array_values( array_filter( self::MODULES, static fn ( string $module ): bool => PreviewGate::class !== $module ) );
 	}
 }

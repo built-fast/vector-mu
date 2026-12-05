@@ -110,6 +110,19 @@ domains, and on Lambda nothing but CloudFront sits in front of PHP, so the
 with the dev gate's own `vg1` tokens and `v1` cookie.
 It's on only in the `lambda` runtime, as vector-mu's first module.
 
+To gate a request before any of the site's own code runs, load `gate.php`, the
+gate's early entry, before WordPress: set PHP's `auto_prepend_file` to it (an
+absolute path), or `require_once` it from the site's configuration. Then a PHP
+file requested directly, code in `wp-config.php`, drop-ins such as
+`advanced-cache.php`, `object-cache.php`, and `db.php`, and must-use plugins
+that sort before `vector-mu.php` all run only after the gate has let the request
+in. The entry runs the gate at most once a request, and vector-mu's own load
+then skips the module. It does nothing in the `dev` runtime or the CLI. Without
+the entry, the gate runs when must-use plugins load, as before.
+
+Files a CDN serves without PHP, such as uploads and theme and plugin assets,
+never reach the gate, so they're public to anyone with their URL.
+
 - Hosts in `VECTOR_PUBLIC_HOSTS`, a comma-separated list of lowercase DNS names
   (no spaces) that Vector sets at go-live, are never gated and get none of the gate's
   headers. Every other host is gated: the preview hostname (`<slug>.<sites
@@ -293,7 +306,7 @@ token. The module is on only in the `dev` runtime; in production it does nothing
 Each release `vX.Y.Z` on GitHub has two assets:
 
 - `vector-mu-X.Y.Z.tar.gz`: a single `vector-mu/` directory with `vector-mu.php`,
-  `mu-loader.php`, `LICENSE`, `README.md`, `src/`, `vendor/` (the Composer autoloader,
+  `mu-loader.php`, `gate.php`, `LICENSE`, `README.md`, `src/`, `vendor/` (the Composer autoloader,
   no dev dependencies), and `plugins/` without the bundled plugins' dev files. It holds
   only regular files (0644) and directories (0755), owned by root.
 - `vector-mu-X.Y.Z.tar.gz.sha256`, in `sha256sum` format.
