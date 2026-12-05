@@ -34,7 +34,9 @@ final class Runtime {
 				sprintf(
 					'Vector MU: unknown %s value %s, using "%s"',
 					self::ENV,
-					wp_json_encode( $value ),
+					// Not wp_json_encode(): the gate's early entry runs this
+					// before WordPress loads.
+					json_encode( $value ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
 					$runtime
 				)
 			);
