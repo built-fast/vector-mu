@@ -41,12 +41,31 @@ class SesConfigurationSet
     private const PATTERN = '/\A[A-Za-z0-9_-]{1,64}\z/';
 
     /**
-     * Replace any configuration set header on the mailer with the one from the environment.
+     * Add the configuration set header to the raw MIME message.
      *
-     * Throws without adding a header when the environment variable is missing
-     * or invalid. The exception message never includes the value.
+     * PHPMailer encodes a custom header value longer than its line limit (47
+     * characters when it builds a message for mail()) as an RFC 2047 encoded
+     * word, which SES reads literally and refuses. The header goes into the
+     * finished header block as is instead: apply() allows only letters, digits,
+     * "_" and "-", so it needs no encoding.
      */
-    public static function apply(PHPMailer $mailer): void
+    public static function addHeader(string $message, string $name): string
+    {
+        if (1 !== preg_match(self::PATTERN, $name)) {
+            throw new \RuntimeException(sprintf('Email not sent: the %s environment variable is missing or isn\'t a valid SES configuration set name', self::ENV));
+        }
+
+        return self::HEADER.': '.$name.PHPMailer::getLE().$message;
+    }
+
+    /**
+     * Remove any configuration set header from the mailer and return the name from the environment.
+     *
+     * Throws when the environment variable is missing or invalid. The
+     * exception message never includes the value. The header itself is added
+     * to the finished message by addHeader().
+     */
+    public static function apply(PHPMailer $mailer): string
     {
         $customHeaders = $mailer->getCustomHeaders();
         $mailer->clearCustomHeaders();
@@ -63,7 +82,7 @@ class SesConfigurationSet
             throw new \RuntimeException(sprintf('Email not sent: the %s environment variable is missing or isn\'t a valid SES configuration set name', self::ENV));
         }
 
-        $mailer->addCustomHeader(self::HEADER, $name);
+        return $name;
     }
 
     /**

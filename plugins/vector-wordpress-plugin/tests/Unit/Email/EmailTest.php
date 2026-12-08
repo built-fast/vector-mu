@@ -428,18 +428,17 @@ class EmailTest extends TestCase
                   ->method('getCustomHeaders')
                   ->willReturn([]);
 
-        $phpmailer->expects($this->once())
-                  ->method('addCustomHeader')
-                  ->with($this->identicalTo('X-SES-CONFIGURATION-SET'), $this->identicalTo('vector-site'));
+        $phpmailer->expects($this->never())
+                  ->method('addCustomHeader');
 
         $phpmailer->expects($this->once())
                   ->method('preSend');
 
         $phpmailer->expects($this->once())
                   ->method('getSentMIMEMessage')
-                  ->willReturn("X-SES-CONFIGURATION-SET: vector-site\r\n\r\nemail");
+                  ->willReturn("To: a@example.com\r\n\r\nemail");
 
-        $this->assertSame("X-SES-CONFIGURATION-SET: vector-site\r\n\r\nemail", (new Email($eventManager, 'from_address', $this->getAttachmentFileManagerMock(), $phpmailer))->toString());
+        $this->assertSame("X-SES-CONFIGURATION-SET: vector-site\r\nTo: a@example.com\r\n\r\nemail", (new Email($eventManager, 'from_address', $this->getAttachmentFileManagerMock(), $phpmailer))->toString());
     }
 
     public function testToWithArray(): void
