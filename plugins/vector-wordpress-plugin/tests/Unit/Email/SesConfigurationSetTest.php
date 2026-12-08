@@ -44,27 +44,50 @@ class SesConfigurationSetTest extends TestCase
         ];
     }
 
+    public function testAddHeaderKeepsALongNameUnencoded(): void
+    {
+        $name = str_repeat('a', 64);
+        putenv(SesConfigurationSet::ENV.'='.$name);
+
+        $mailer = new PHPMailer(true);
+        $mailer->setFrom('from@example.com');
+        $mailer->addAddress('to@example.com');
+        $mailer->Subject = 'subject';
+        $mailer->Body = 'body';
+
+        $mailer->preSend();
+        $message = SesConfigurationSet::addHeader($mailer->getSentMIMEMessage(), SesConfigurationSet::apply($mailer));
+
+        $headerBlock = preg_split('/\r?\n\r?\n/', $message, 2)[0];
+        $this->assertStringStartsWith("X-SES-CONFIGURATION-SET: {$name}\r\n", $message);
+        $this->assertStringNotContainsString('=?', $headerBlock);
+        SesConfigurationSet::verify($message);
+    }
+
+    public function testAddHeaderPrependsTheHeader(): void
+    {
+        $this->assertSame("X-SES-CONFIGURATION-SET: vector_Site-01\r\nTo: a@example.com\r\n\r\nbody", SesConfigurationSet::addHeader("To: a@example.com\r\n\r\nbody", 'vector_Site-01'));
+    }
+
+    /**
+     * @dataProvider invalidValues
+     */
+    public function testAddHeaderRefusesInvalidName(string $value): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(self::REFUSED);
+
+        SesConfigurationSet::addHeader("To: a@example.com\r\n\r\nbody", $value);
+    }
+
     public function testApplyAcceptsSixtyFourCharacters(): void
     {
         putenv(SesConfigurationSet::ENV.'='.str_repeat('a', 64));
 
         $mailer = new PHPMailer(true);
 
-        SesConfigurationSet::apply($mailer);
-
-        $this->assertSame([['X-SES-CONFIGURATION-SET', str_repeat('a', 64)]], $mailer->getCustomHeaders());
-    }
-
-    public function testApplyAddsHeader(): void
-    {
-        putenv(SesConfigurationSet::ENV.'=vector_Site-01');
-
-        $mailer = new PHPMailer(true);
-        $mailer->addCustomHeader('X-Foo', 'bar');
-
-        SesConfigurationSet::apply($mailer);
-
-        $this->assertSame([['X-Foo', 'bar'], ['X-SES-CONFIGURATION-SET', 'vector_Site-01']], $mailer->getCustomHeaders());
+        $this->assertSame(str_repeat('a', 64), SesConfigurationSet::apply($mailer));
+        $this->assertSame([], $mailer->getCustomHeaders());
     }
 
     /**
@@ -114,9 +137,19 @@ class SesConfigurationSetTest extends TestCase
         $mailer->addCustomHeader('X-Foo', 'bar');
         $mailer->addCustomHeader('X-Ses-Configuration-Set', 'other');
 
-        SesConfigurationSet::apply($mailer);
+        $this->assertSame('vector-site', SesConfigurationSet::apply($mailer));
+        $this->assertSame([['X-Foo', 'bar']], $mailer->getCustomHeaders());
+    }
 
-        $this->assertSame([['X-Foo', 'bar'], ['X-SES-CONFIGURATION-SET', 'vector-site']], $mailer->getCustomHeaders());
+    public function testApplyReturnsTheName(): void
+    {
+        putenv(SesConfigurationSet::ENV.'=vector_Site-01');
+
+        $mailer = new PHPMailer(true);
+        $mailer->addCustomHeader('X-Foo', 'bar');
+
+        $this->assertSame('vector_Site-01', SesConfigurationSet::apply($mailer));
+        $this->assertSame([['X-Foo', 'bar']], $mailer->getCustomHeaders());
     }
 
     public function testVerifyAcceptsOneHeader(): void

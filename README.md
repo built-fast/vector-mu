@@ -63,8 +63,8 @@ fork's `wp_mail()` sends through SES (`SendRawEmail`), that is, the `lambda`
 runtime; dev mail capture ignores it. After every WordPress filter and
 `phpmailer_init` have run, the fork removes any `X-SES-CONFIGURATION-SET` header the
 site supplied (through the headers argument, the `wp_mail` filter, or
-`phpmailer_init`; matched case-insensitively) and adds exactly one
-`X-SES-CONFIGURATION-SET: <name>`, so SES counts the site's sends, bounces, and
+`phpmailer_init`; matched case-insensitively) and writes exactly one
+`X-SES-CONFIGURATION-SET: <name>`, unencoded at any length, so SES counts the site's sends, bounces, and
 complaints and the site can't drop or spoof it. When the variable is missing, empty,
 or invalid, the fork doesn't call SES: `wp_mail()` fires `wp_mail_failed` with a
 `WP_Error` whose message names the variable (never its value) and returns false.

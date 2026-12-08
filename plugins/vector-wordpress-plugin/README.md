@@ -46,8 +46,11 @@ hooks, the `$ymir` global, the `ymir/v1` REST namespace and the `ymir-public://`
 - SES configuration set: `Email::toString()` calls the Vector-added
   `Email\SesConfigurationSet` after `phpmailer_init`, when every WordPress filter and
   action has run. It removes any `X-SES-CONFIGURATION-SET` header the site supplied
-  (case-insensitively) and adds one with the value of `VECTOR_SES_CONFIGURATION_SET`,
-  then checks that the raw message has exactly one. When the variable is missing or
+  (case-insensitively) and writes one with the value of `VECTOR_SES_CONFIGURATION_SET`
+  into the finished message's header block, then checks that the raw message has
+  exactly one. It's written there rather than added as a PHPMailer custom header
+  because PHPMailer encodes a value longer than its line limit (47 characters for
+  `mail()` messages) as an RFC 2047 encoded word, which SES refuses. When the variable is missing or
   isn't a valid name (`^[A-Za-z0-9_-]{1,64}$`), the send is refused before SES is
   called: `wp_mail()` returns false and fires `wp_mail_failed`. The value is never
   included in the error. The existing `EmailTest` was updated for this, and
@@ -61,7 +64,7 @@ hooks, the `$ymir` global, the `ymir/v1` REST namespace and the `ymir-public://`
   does, when `VECTOR_MAIL_SENDER` is exactly `wordpress`. The fork then doesn't
   replace `wp_mail()`, so core's (and any mailer plugin) sends. Any other value
   leaves SES on. `EmailConfigurationTest` was added.
-- Version set to `1.29.0-vector.4`.
+- Version set to `1.29.0-vector.5`.
 - `.php-cs-fixer.dist.php` no longer enforces the upstream file header, so modified
   files can carry a "Modified by Vector" notice.
 - Removed upstream release tooling (`.github/`, release-please config).

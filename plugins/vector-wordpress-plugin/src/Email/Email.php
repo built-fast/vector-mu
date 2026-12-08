@@ -218,11 +218,11 @@ class Email
 
         // Vector: set the site's SES configuration set after every WordPress filter
         // and action has run, replacing any the site supplied, or refuse the send.
-        SesConfigurationSet::apply($this->mailer);
+        $configurationSet = SesConfigurationSet::apply($this->mailer);
 
         $this->mailer->preSend();
 
-        $message = $this->mailer->getSentMIMEMessage();
+        $message = SesConfigurationSet::addHeader($this->mailer->getSentMIMEMessage(), $configurationSet);
 
         SesConfigurationSet::verify($message);
 
